@@ -115,6 +115,7 @@ class EbbinghausExperienceLedger:
         belief_id: str = "",
         session_id: str = "",
         payload: Mapping[str, Any] | None = None,
+        commit: bool = True,
     ) -> int:
         with self._lock:
             cur = self._conn.execute(
@@ -134,7 +135,8 @@ class EbbinghausExperienceLedger:
                     float(self._now_fn()),
                 ),
             )
-            self._conn.commit()
+            if commit:
+                self._conn.commit()
             return int(cur.lastrowid)
 
     def record_prediction_error(

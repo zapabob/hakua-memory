@@ -505,3 +505,13 @@ and includes only current authorized records and the new question. Omit `--episo
 to carry persona alone. Use `--with-provenance` for a recipient that needs the full
 record representation. The target server applies its own tokenizer and chat template
 and must accept system and user messages. Discard old chat history on a handoff.
+
+At the end of a session, call `memory.ebbinghaus.sleep_portable_episodes(limit=256)`
+on the scoped identity. This reviews the least recently examined current episodes first.
+It uses the existing exponential retention curve and configurable sleep thresholds.
+By default, a protected or high-salience episode (at least 0.80) is rehearsed when
+retention falls to 0.35. An unprotected lower-salience episode becomes latent at 0.10.
+Latent episodes disappear from subsequent continuity requests. Persona records,
+retracted beliefs and superseded revisions are outside this pass. The returned IDs
+identify rehearsed and newly latent episodes. Source history remains available for
+audit. Weight-based readers must rebuild and reload their snapshot to see a change.

@@ -1998,7 +1998,9 @@ class EbbinghausMemoryStore:
             (now, reason, now, memory_id),
         )
 
-    def _mark_memory_latent(self, memory_id: int, *, now: float) -> None:
+    def _mark_memory_latent(
+        self, memory_id: int, *, now: float, commit_event: bool = True
+    ) -> None:
         self._conn.execute(
             """
             UPDATE memories
@@ -2019,6 +2021,7 @@ class EbbinghausMemoryStore:
             memory_id=int(memory_id),
             belief_id=str(belief["belief_id"] if belief else "") or "",
             payload={"reason": "sleep-functional-forgetting"},
+            commit=commit_event,
         )
 
     def _archive_exhausted_latent(
@@ -2488,6 +2491,45 @@ class EbbinghausMemoryStore:
             self._conn.execute("ROLLBACK")
             raise
         return {"mode": "dream_apply", "enabled": True, "applied": results}
+
+    def sleep_portable_episodes(self, *, limit: int = 256) -> dict[str, Any]:
+        """Consolidate one bounded batch of portable episodes, retaining source history."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("sleep batch limit must be between 1 and 1000")
+        policy = self.policies.sleep
+        latent, rehearse = [], []
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            rows = self._conn.execute(
+                """SELECT * FROM memories
+                   WHERE memory_type = 'portable_episode' AND belief_status = 'current'
+                     AND state = 'active' AND access_state IN ('accessible', 'reactivated')
+                   ORDER BY COALESCE(last_sleep_at, 0), memory_id LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            now = self._now()
+            for row in rows:
+                retention = self._retention(row)
+                important = (
+                    row["salience"] >= policy.salience_keep_threshold
+                    or self._is_row_protected(row)
+                )
+                if important and retention <= policy.rehearse_threshold:
+                    rehearse.append(row)
+                elif not important and retention <= policy.forget_threshold:
+                    latent.append(row["memory_id"])
+                    self._mark_memory_latent(row["memory_id"], now=now, commit_event=False)
+            rehearsed, _ = self._apply_replay_rows(
+                rehearse,
+                now=now,
+                max_sleep_rehearsals=policy.max_sleep_rehearsals,
+                max_negative_sleep_rehearsals=policy.max_negative_sleep_rehearsals,
+            )
+            self._conn.executemany(
+                "UPDATE memories SET last_sleep_at = ? WHERE memory_id = ?",
+                [(now, row["memory_id"]) for row in rows],
+            )
+        return {"reviewed": len(rows), "rehearsed": rehearsed, "latent": latent}
 
     def continuity_entries(self, episode_beliefs: tuple[str, ...], *, limit: int = 32) -> tuple[list[dict[str, Any]], bool]:
         """Export only portable persona and experience records eligible for current recall."""
