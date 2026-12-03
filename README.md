@@ -492,3 +492,16 @@ punctuation after a deletion with the full record view. Its compact view reached
 the generation limit on one of two punctuation checks. Qwen3.5-2B Q8_0 omitted
 a saved exclamation mark once with the full view and passed both compact-view
 checks. Test the representation on the specific model that will receive it.
+
+To switch GGUFs, keep the same store root, identity UUID and approved belief IDs.
+Generate a fresh request body for the new server's model alias on each turn:
+
+```powershell
+python -m hakua_memory.handoff --root $root --identity $identity --model $modelAlias --episode $beliefId --question '前回決めた名前は？'
+```
+
+The command prints JSON for a chat-completions client. It opens an existing identity
+and includes only current authorized records and the new question. Omit `--episode`
+to carry persona alone. Use `--with-provenance` for a recipient that needs the full
+record representation. The target server applies its own tokenizer and chat template
+and must accept system and user messages. Discard old chat history on a handoff.
