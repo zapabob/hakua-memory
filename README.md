@@ -486,3 +486,9 @@ from current episodes and omits database IDs. Only trust user-authorized persona
 with this role. Use a fresh message when reopening or revising a conversation.
 Pass `include_provenance=True` to include the scoped identity, belief IDs, versions
 and sources. This emits the original record representation for models qualified with it.
+
+In a synthetic local CPU trial, Inkling‑2‑Mini v3.1 IQ3_S retained the requested
+punctuation after a deletion with the full record view. Its compact view reached
+the generation limit on one of two punctuation checks. Qwen3.5-2B Q8_0 omitted
+a saved exclamation mark once with the full view and passed both compact-view
+checks. Test the representation on the specific model that will receive it.
