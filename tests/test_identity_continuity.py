@@ -43,6 +43,8 @@ def test_handoff_across_reopen_and_revisions(tmp_path):
         assert message["role"] == "system"
         assert "Birch" in message["content"] and "Cedar" not in message["content"]
         assert "memory_id" not in message["content"] and "belief_id" not in message["content"]
+        full = other_model.continuity_message(episode_beliefs=approved, include_provenance=True)
+        assert json.loads(full["content"].split(": ", 1)[1]) == snapshot
         other_model.ebbinghaus.retract_memory(result["new_memory_id"], reason="user deletion")
         assert [
             row["kind"] for row in other_model.continuity(episode_beliefs=approved)["entries"]

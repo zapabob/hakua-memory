@@ -64,10 +64,20 @@ class CompositeMemory:
         }
 
     def continuity_message(
-        self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32
+        self,
+        *,
+        episode_beliefs: tuple[str, ...] = (),
+        limit: int = 32,
+        include_provenance: bool = False,
     ) -> dict[str, str]:
         """Format a fresh authorized snapshot for a model's text chat interface."""
         snapshot = self.continuity(episode_beliefs=episode_beliefs, limit=limit)
+        if include_provenance:
+            return {
+                "role": "system",
+                "content": "Use these current identity records: "
+                + json.dumps(snapshot, ensure_ascii=False),
+            }
         rows = snapshot["entries"]
         view = {
             "identity_and_preferences": [

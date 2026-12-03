@@ -484,3 +484,5 @@ For a chat integration, use `memory.continuity_message(episode_beliefs=approved_
 to render the same selection into one system message. It separates persona preferences
 from current episodes and omits database IDs. Only trust user-authorized persona entries
 with this role. Use a fresh message when reopening or revising a conversation.
+Pass `include_provenance=True` to include the scoped identity, belief IDs, versions
+and sources. This emits the original record representation for models qualified with it.
