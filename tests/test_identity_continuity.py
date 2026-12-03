@@ -39,10 +39,20 @@ def test_handoff_across_reopen_and_revisions(tmp_path):
         assert "Birch" in data and "Cedar" not in data and "unapproved" not in data
         assert snapshot["entries"][1]["belief_id"] == before["entries"][1]["belief_id"]
         assert snapshot["entries"][1]["version"] == 2
+        message = other_model.continuity_message(episode_beliefs=approved)
+        assert message["role"] == "system"
+        assert "Birch" in message["content"] and "Cedar" not in message["content"]
+        assert "memory_id" not in message["content"] and "belief_id" not in message["content"]
         other_model.ebbinghaus.retract_memory(result["new_memory_id"], reason="user deletion")
         assert [
             row["kind"] for row in other_model.continuity(episode_beliefs=approved)["entries"]
         ] == ["portable_persona"]
+        view = json.loads(
+            other_model.continuity_message(episode_beliefs=approved)["content"].splitlines()[-1]
+        )
+        assert view["current_episodes"] == [] and view["identity_and_preferences"] == [
+            "I use short replies."
+        ]
         stranger = outsider.remember(
             "The other meeting is Amber.", memory_type="portable_episode", source="user"
         )

@@ -480,3 +480,7 @@ only persona entries. To hand over an episode, pass its stable belief ID in
 `continuity(episode_beliefs=(entry["belief_id"],))` after authorizing the request.
 Persona entries appear first within the requested limit,
 and `truncated` reports whether more eligible entries exist.
+For a chat integration, use `memory.continuity_message(episode_beliefs=approved_ids)`
+to render the same selection into one system message. It separates persona preferences
+from current episodes and omits database IDs. Only trust user-authorized persona entries
+with this role. Use a fresh message when reopening or revising a conversation.

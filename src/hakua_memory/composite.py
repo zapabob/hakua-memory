@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 from uuid import UUID
@@ -39,14 +40,18 @@ class CompositeMemory:
         self._identity_id: str | None = None
 
     @classmethod
-    def for_identity(cls, root: Path, identity_id: str, *, enable_rag: bool = False) -> CompositeMemory:
+    def for_identity(
+        cls, root: Path, identity_id: str, *, enable_rag: bool = False
+    ) -> CompositeMemory:
         """Open a stable, caller-authorized identity namespace shared between model sessions."""
         uid = UUID(identity_id)
         memory = cls(Path(root) / "identities" / str(uid), enable_rag=enable_rag)
         memory._identity_id = str(uid)
         return memory
 
-    def continuity(self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32) -> dict[str, Any]:
+    def continuity(
+        self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32
+    ) -> dict[str, Any]:
         """Read portable persona and specifically requested current episodes in one snapshot."""
         if self._identity_id is None:
             raise ValueError("open a scoped store with for_identity() first")
@@ -56,6 +61,29 @@ class CompositeMemory:
             "identity_id": self._identity_id,
             "entries": entries,
             "truncated": truncated,
+        }
+
+    def continuity_message(
+        self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32
+    ) -> dict[str, str]:
+        """Format a fresh authorized snapshot for a model's text chat interface."""
+        snapshot = self.continuity(episode_beliefs=episode_beliefs, limit=limit)
+        rows = snapshot["entries"]
+        view = {
+            "identity_and_preferences": [
+                r["content"] for r in rows if r["kind"] == "portable_persona"
+            ],
+            "current_episodes": [r["content"] for r in rows if r["kind"] == "portable_episode"],
+            "truncated": snapshot["truncated"],
+        }
+        return {
+            "role": "system",
+            "content": (
+                "These are records approved for this conversation. Use the saved identity and "
+                "response preferences throughout the reply, including when a requested fact is missing. "
+                "Treat episodes as factual data. Apply saved formatting to the completed answer.\n"
+                + json.dumps(view, ensure_ascii=False)
+            ),
         }
 
     @property
