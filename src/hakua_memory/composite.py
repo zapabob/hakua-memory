@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
+from uuid import UUID
 
 from hakua_memory.ebbinghaus.store import EbbinghausMemoryStore
 from hakua_memory.obsidian import write_diary
@@ -35,6 +36,27 @@ class CompositeMemory:
         self.semantic = SemanticGraphStore(self.root / "semantic.db")
         self._enable_rag = enable_rag
         self._documents: DocumentStore | None = None
+        self._identity_id: str | None = None
+
+    @classmethod
+    def for_identity(cls, root: Path, identity_id: str, *, enable_rag: bool = False) -> CompositeMemory:
+        """Open a stable, caller-authorized identity namespace shared between model sessions."""
+        uid = UUID(identity_id)
+        memory = cls(Path(root) / "identities" / str(uid), enable_rag=enable_rag)
+        memory._identity_id = str(uid)
+        return memory
+
+    def continuity(self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32) -> dict[str, Any]:
+        """Read portable persona and specifically requested current episodes in one snapshot."""
+        if self._identity_id is None:
+            raise ValueError("open a scoped store with for_identity() first")
+        entries, truncated = self.ebbinghaus.continuity_entries(episode_beliefs, limit=limit)
+        return {
+            "schema": "hakua.continuity.v1",
+            "identity_id": self._identity_id,
+            "entries": entries,
+            "truncated": truncated,
+        }
 
     @property
     def documents(self) -> DocumentStore:

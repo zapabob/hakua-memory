@@ -2489,6 +2489,31 @@ class EbbinghausMemoryStore:
             raise
         return {"mode": "dream_apply", "enabled": True, "applied": results}
 
+    def continuity_entries(self, episode_beliefs: tuple[str, ...], *, limit: int = 32) -> tuple[list[dict[str, Any]], bool]:
+        """Export only portable persona and experience records eligible for current recall."""
+        if not 1 <= limit <= 256:
+            raise ValueError("limit must be between 1 and 256")
+        if not isinstance(episode_beliefs, tuple) or len(episode_beliefs) > 256:
+            raise ValueError("supply up to 256 approved episode belief IDs")
+        if any(not isinstance(item, str) or not item or len(item) > 128 for item in episode_beliefs):
+            raise ValueError("invalid episode belief ID")
+        placeholders = _placeholders(len(episode_beliefs)) if episode_beliefs else "NULL"
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT belief_id, belief_version AS version, memory_id, memory_type AS kind,
+                       content, source FROM memories
+                WHERE (memory_type = 'portable_persona'
+                       OR (memory_type = 'portable_episode' AND belief_id IN ({placeholders})))
+                  AND COALESCE(belief_id, '') <> '' AND belief_status = 'current' AND state = 'active'
+                  AND access_state IN ('accessible', 'reactivated')
+                ORDER BY (memory_type = 'portable_persona') DESC, updated_at DESC, memory_id DESC
+                LIMIT ?
+                """,
+                (*episode_beliefs, limit + 1),
+            ).fetchall()
+        return [dict(row) for row in rows[:limit]], len(rows) > limit
+
     def list_memories(
         self,
         *,

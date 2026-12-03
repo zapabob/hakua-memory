@@ -450,3 +450,33 @@ The integration path can be exercised with a temporary directory and the determi
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+# Model-independent continuity
+
+Keep a host-authorized identity UUID across model switches. Open the same local root
+and UUID for both models, save confirmed persona preferences as `portable_persona`
+and transferable episodes as `portable_episode`. Each new generation can request a
+fresh snapshot. The snapshot contains the current text, stable belief ID, version
+and source. Pass it only to a model authorized to receive that identity's records.
+
+```python
+from hakua_memory.composite import CompositeMemory
+
+memory = CompositeMemory.for_identity(root, identity_uuid)
+try:
+    entry = memory.remember("I prefer short replies.", memory_type="portable_persona",
+                            source="user")
+    snapshot = memory.continuity()
+finally:
+    memory.close()
+```
+
+Use the existing `revise_memory` and `retract_memory` on the scoped Ebbinghaus
+store for corrections and deletions. Regenerate the snapshot and discard earlier
+message context when switching revisions. Retraction excludes the entry from
+future snapshots. The local revision history and copies already given to a model
+have separate lifetimes. UUIDs select a namespace, and the host controls access.
+Each model can use its own tokenizer and weights. By default the snapshot contains
+only persona entries. To hand over an episode, pass its stable belief ID in
+`continuity(episode_beliefs=(entry["belief_id"],))` after authorizing the request.
+Persona entries appear first within the requested limit,
+and `truncated` reports whether more eligible entries exist.
