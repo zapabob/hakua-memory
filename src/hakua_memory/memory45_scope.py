@@ -29,6 +29,10 @@ def _roles(question, vocab, language):
     if not isinstance(vocab, dict) or set(vocab) != set(ROLES):
         raise ValueError("scope requires entity, attribute, same and other lists")
     phrases = {word: "grammar" for word in GRAMMAR[language]}
+    if language == "en":
+        phrases.update({"not": "negate", "but": "instead"})
+    else:
+        phrases.update(dict.fromkeys(("ではなく", "でなく", "じゃなくて", "じゃなく"), "instead"))
     for role in ROLES:
         values = vocab[role]
         if not isinstance(values, list) or not 1 <= len(values) <= 64:
@@ -57,12 +61,21 @@ def _roles(question, vocab, language):
         if not match:
             return ()
         role = phrases[match.group()]
-        if role != "grammar":
-            result.append(role)
+        # Only reduce an adjacent contrast between two known locations.
+        # Retaining grammatical tokens until here prevents crossing clauses.
+        if role in ("same", "other") and result[-1:] == ["instead"]:
+            previous = "other" if role == "same" else "same"
+            prefix = ["negate", previous, "instead"] if language == "en" else [previous, "instead"]
+            if result[-len(prefix) :] != prefix:
+                return ()
+            del result[-len(prefix) :]
+        result.append(role)
         pos = match.end()
         if pos < len(text) and text[pos] == " ":
             pos += 1
-    return result
+    if "negate" in result or "instead" in result:
+        return ()
+    return [role for role in result if role != "grammar"]
 
 
 def scoped_request(snapshot, spec, question, language):

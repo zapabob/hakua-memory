@@ -37,6 +37,8 @@ For an explicit recall request, send `/recall ` followed by the original questio
 
 ### Distinguish the owner’s observatory from an observatory in another town
 
+Adjacent alternatives such as `not local but one town over` and `隣町ではなく地元` select the second approved location. Negation involving an unknown name or a separate clause gives a local abstention.
+
 For records with similar names, add a `scope` to every binding in the trusted specification. Copy the appropriate object from [the bilingual example](../examples/memory45/scopes.json) into each binding. Its language entries list the approved names of the entity, the requested attribute, and expressions for the same or a different location. The model writers still take their answers from the current ledger. Routing vocabulary can be updated without rebuilding weights.
 
 Hakua accepts a single recognised entity and attribute when it can account for the whole request in the selected language. It forwards the approved question to the current adapter. A recognised other location returns `間違えちゃった` or `I got that wrong.` locally. The location vocabulary remains available after a value is withdrawn. Unknown names, unrecognised attributes, ambiguous bindings and withdrawn home values return `記録がない` or `No record.` locally. Further names and expressions require explicit aliases. The matcher does not resolve arbitrary grammar, negation or geographical facts.
