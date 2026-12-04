@@ -65,3 +65,45 @@ def test_failed_sleep_rolls_back_access_and_event(tmp_path):
         assert store.sleep_portable_episodes(limit=1)["latent"] == [row["memory_id"]]
     finally:
         store.close()
+
+
+def test_profile_sleep_scans_only_explicit_episode_beliefs(tmp_path):
+    clock = [1_700_000_000.0]
+    store = EbbinghausMemoryStore(tmp_path / "profile.db", time_fn=lambda: clock[0])
+    try:
+        outside = store.remember("old note outside the profile", salience=0.05, memory_type="portable_episode")
+        inside = store.remember("selected old note", salience=0.05, memory_type="portable_episode")
+        clock[0] += 365 * 86400
+        assert store.sleep_portable_episodes(episode_beliefs=())["reviewed"] == 0
+        with pytest.raises(ValueError):
+            store.sleep_portable_episodes(episode_beliefs="all")
+        result = store.sleep_portable_episodes(episode_beliefs=(inside["belief_id"],), limit=1)
+        assert result == {"reviewed": 1, "latent": [inside["memory_id"]], "rehearsed": []}
+        assert store.get(outside["memory_id"])["access_state"] == "accessible"
+    finally:
+        store.close()
+
+
+def test_confirmed_recall_renews_only_the_selected_current_revision(tmp_path):
+    clock = [1_700_000_000.0]
+    store = EbbinghausMemoryStore(tmp_path / "recall.db", time_fn=lambda: clock[0])
+    try:
+        def add(text):
+            return store.remember(text, salience=0.05, session_id="scope", memory_type="portable_episode")["memory_id"]
+        used, unused = add("used note"), add("unused note")
+        clock[0] += 365 * 86400
+        with pytest.raises(ValueError):
+            store.confirm_portable_recall(used, "other")
+        assert store.confirm_portable_recall(used, "scope")["confirmed"]
+        assert store.get(used)["retrieval_count"] == 1
+        assert store.sleep_portable_episodes()["latent"] == [unused]
+        with pytest.raises(ValueError):
+            store.confirm_portable_recall(unused, "scope")
+        revised = store.revise_memory(used, "revised note", session_id="scope", reason="update")
+        with pytest.raises(ValueError):
+            store.confirm_portable_recall(used, "scope")
+        store.retract_memory(revised["new_memory_id"], reason="withdrawn")
+        with pytest.raises(ValueError):
+            store.confirm_portable_recall(revised["new_memory_id"], "scope")
+    finally:
+        store.close()
