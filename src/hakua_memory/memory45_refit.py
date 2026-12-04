@@ -33,6 +33,12 @@ def main():
     fixed = sum(
         f.stat().st_size for f in kit.rglob("*") if f.is_file() and f != kit / "persona.gguf"
     )
+    if any("scope" in binding for binding in spec["bindings"]):
+        # Count the deployed scope settings and Python routing modules alongside the kit.
+        modules = Path(__file__).parent
+        fixed += args.spec.stat().st_size + sum(
+            (modules / name).stat().st_size for name in ("memory45_recall.py", "memory45_scope.py")
+        )
 
     def build(target, profile, output):
         with TemporaryDirectory(dir=output.parent) as tmp:

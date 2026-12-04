@@ -35,6 +35,10 @@ def select_request(snapshot, spec, question, language):
         raise ValueError("expected a bounded English or Japanese question")
     if snapshot.identity != spec["identity"]:
         raise ValueError("wrong identity")
+    if any("scope" in binding for binding in spec["bindings"]):
+        from .memory45_scope import scoped_request
+
+        return scoped_request(snapshot, spec, question, language)
     live = dict(snapshot.versions)
     negative = Memory45Request(None, ABSENT[language], None)
     documents = []
