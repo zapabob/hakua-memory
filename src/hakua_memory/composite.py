@@ -17,6 +17,7 @@ from hakua_memory.semantic_graph.retrieval import (
 from hakua_memory.semantic_graph.store import SemanticGraphStore
 
 if TYPE_CHECKING:
+    from hakua_memory.memory45 import Memory45Snapshot
     from hakua_memory.rag.retrieval import RagResult
     from hakua_memory.rag.store import DocumentStore
 
@@ -62,6 +63,27 @@ class CompositeMemory:
             "entries": entries,
             "truncated": truncated,
         }
+
+    def memory45_snapshot(
+        self, spec: dict[str, Any], *, expected_revision: str | None = None
+    ) -> Memory45Snapshot:
+        """Read the approved current answers once for both model-specific LoRA writers."""
+        from hakua_memory.memory45 import compile_snapshot
+
+        return compile_snapshot(self, spec, expected_revision)
+
+    def memory45_pair(self, spec, bases, *, build=None, reserved_bytes=0) -> dict[str, Path]:
+        """Resolve both current stock adapters; optionally supply a trusted local writer."""
+        from hakua_memory.memory45_pair import resolve_pair
+
+        return resolve_pair(self, spec, bases, build=build, reserved_bytes=reserved_bytes)
+
+    def memory45_recall(self, spec, question: str, language: str, *, expected_revision: str):
+        """Prepare a memory lookup for the attached pair or return a local abstention."""
+        from hakua_memory.memory45_recall import select_request
+
+        snapshot = self.memory45_snapshot(spec, expected_revision=expected_revision)
+        return select_request(snapshot, spec, question, language)
 
     def continuity_message(
         self,
