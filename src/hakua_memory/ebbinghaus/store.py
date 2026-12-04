@@ -1998,7 +1998,9 @@ class EbbinghausMemoryStore:
             (now, reason, now, memory_id),
         )
 
-    def _mark_memory_latent(self, memory_id: int, *, now: float) -> None:
+    def _mark_memory_latent(
+        self, memory_id: int, *, now: float, commit_event: bool = True
+    ) -> None:
         self._conn.execute(
             """
             UPDATE memories
@@ -2019,6 +2021,7 @@ class EbbinghausMemoryStore:
             memory_id=int(memory_id),
             belief_id=str(belief["belief_id"] if belief else "") or "",
             payload={"reason": "sleep-functional-forgetting"},
+            commit=commit_event,
         )
 
     def _archive_exhausted_latent(
@@ -2164,7 +2167,22 @@ class EbbinghausMemoryStore:
     # reinforcement
     # ------------------------------------------------------------------
 
-    def _reinforce_retrieval(self, memory_id: int) -> None:
+    def confirm_portable_recall(self, memory_id: int, session_id: str) -> dict[str, Any]:
+        """Record an explicitly confirmed use of this exact current episode revision."""
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            row = self._conn.execute(
+                """SELECT belief_id FROM memories WHERE memory_id = ? AND session_id = ?
+                   AND memory_type = 'portable_episode' AND belief_status = 'current'
+                   AND state = 'active' AND access_state IN ('accessible', 'reactivated')""",
+                (memory_id, session_id),
+            ).fetchone()
+            if not row or not session_id:
+                raise ValueError("select an accessible current episode for this identity")
+            self._reinforce_retrieval(memory_id, commit=False)
+        return {"memory_id": memory_id, "belief_id": row["belief_id"], "confirmed": True}
+
+    def _reinforce_retrieval(self, memory_id: int, *, commit: bool = True) -> None:
         row = self._conn.execute(
             "SELECT * FROM memories WHERE memory_id = ?", (int(memory_id),)
         ).fetchone()
@@ -2181,7 +2199,8 @@ class EbbinghausMemoryStore:
             """,
             (_MAX_STRENGTH, gain, now, now, now, int(memory_id)),
         )
-        self._conn.commit()
+        if commit:
+            self._conn.commit()
 
     # ------------------------------------------------------------------
     # dream_preview
@@ -2488,6 +2507,83 @@ class EbbinghausMemoryStore:
             self._conn.execute("ROLLBACK")
             raise
         return {"mode": "dream_apply", "enabled": True, "applied": results}
+
+    def sleep_portable_episodes(
+        self, *, limit: int = 256, episode_beliefs: tuple[str, ...] | None = None
+    ) -> dict[str, Any]:
+        """Consolidate one bounded batch of portable episodes, retaining source history."""
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("sleep batch limit must be between 1 and 1000")
+        selection = ""
+        params = ()
+        if episode_beliefs is not None:
+            if not isinstance(episode_beliefs, tuple) or len(episode_beliefs) > 256 or any(
+                not isinstance(key, str) or not key or len(key) > 128 for key in episode_beliefs
+            ):
+                raise ValueError("invalid episode belief IDs for sleep")
+            slots = _placeholders(len(episode_beliefs)) if episode_beliefs else "NULL"
+            selection = f"AND belief_id IN ({slots})"
+            params = episode_beliefs
+        policy = self.policies.sleep
+        latent, rehearse = [], []
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
+            rows = self._conn.execute(
+                f"""SELECT * FROM memories
+                   WHERE memory_type = 'portable_episode' AND belief_status = 'current'
+                     AND state = 'active' AND access_state IN ('accessible', 'reactivated')
+                     {selection}
+                   ORDER BY COALESCE(last_sleep_at, 0), memory_id LIMIT ?""",
+                (*params, limit),
+            ).fetchall()
+            now = self._now()
+            for row in rows:
+                retention = self._retention(row)
+                important = (
+                    row["salience"] >= policy.salience_keep_threshold
+                    or self._is_row_protected(row)
+                )
+                if important and retention <= policy.rehearse_threshold:
+                    rehearse.append(row)
+                elif not important and retention <= policy.forget_threshold:
+                    latent.append(row["memory_id"])
+                    self._mark_memory_latent(row["memory_id"], now=now, commit_event=False)
+            rehearsed, _ = self._apply_replay_rows(
+                rehearse,
+                now=now,
+                max_sleep_rehearsals=policy.max_sleep_rehearsals,
+                max_negative_sleep_rehearsals=policy.max_negative_sleep_rehearsals,
+            )
+            self._conn.executemany(
+                "UPDATE memories SET last_sleep_at = ? WHERE memory_id = ?",
+                [(now, row["memory_id"]) for row in rows],
+            )
+        return {"reviewed": len(rows), "rehearsed": rehearsed, "latent": latent}
+
+    def continuity_entries(self, episode_beliefs: tuple[str, ...], *, limit: int = 32) -> tuple[list[dict[str, Any]], bool]:
+        """Export only portable persona and experience records eligible for current recall."""
+        if not 1 <= limit <= 256:
+            raise ValueError("limit must be between 1 and 256")
+        if not isinstance(episode_beliefs, tuple) or len(episode_beliefs) > 256:
+            raise ValueError("supply up to 256 approved episode belief IDs")
+        if any(not isinstance(item, str) or not item or len(item) > 128 for item in episode_beliefs):
+            raise ValueError("invalid episode belief ID")
+        placeholders = _placeholders(len(episode_beliefs)) if episode_beliefs else "NULL"
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT belief_id, belief_version AS version, memory_id, memory_type AS kind,
+                       content, source FROM memories
+                WHERE (memory_type = 'portable_persona'
+                       OR (memory_type = 'portable_episode' AND belief_id IN ({placeholders})))
+                  AND COALESCE(belief_id, '') <> '' AND belief_status = 'current' AND state = 'active'
+                  AND access_state IN ('accessible', 'reactivated')
+                ORDER BY (memory_type = 'portable_persona') DESC, updated_at DESC, memory_id DESC
+                LIMIT ?
+                """,
+                (*episode_beliefs, limit + 1),
+            ).fetchall()
+        return [dict(row) for row in rows[:limit]], len(rows) > limit
 
     def list_memories(
         self,

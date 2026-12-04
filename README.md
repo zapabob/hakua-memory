@@ -4,6 +4,8 @@
 
 ## Install
 
+Version 0.4.0 adds model-independent identity handoff and bilingual Memory45 recall. With compatible external models and writers, both the compact Mini VLT and Qwen3.5-2B can load the same approved revision through model-specific stock LoRA adapters. See [the Memory45 guide](https://github.com/zapabob/hakua-memory/blob/main/docs/memory45-pair.md).
+
 ```bash
 pip install hakua-memory
 ```
@@ -450,3 +452,68 @@ The integration path can be exercised with a temporary directory and the determi
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+# Model-independent continuity
+
+Keep a host-authorized identity UUID across model switches. Open the same local root
+and UUID for both models, save confirmed persona preferences as `portable_persona`
+and transferable episodes as `portable_episode`. Each new generation can request a
+fresh snapshot. The snapshot contains the current text, stable belief ID, version
+and source. Pass it only to a model authorized to receive that identity's records.
+
+```python
+from hakua_memory.composite import CompositeMemory
+
+memory = CompositeMemory.for_identity(root, identity_uuid)
+try:
+    entry = memory.remember("I prefer short replies.", memory_type="portable_persona",
+                            source="user")
+    snapshot = memory.continuity()
+finally:
+    memory.close()
+```
+
+Use the existing `revise_memory` and `retract_memory` on the scoped Ebbinghaus
+store for corrections and deletions. Regenerate the snapshot and discard earlier
+message context when switching revisions. Retraction excludes the entry from
+future snapshots. The local revision history and copies already given to a model
+have separate lifetimes. UUIDs select a namespace, and the host controls access.
+Each model can use its own tokenizer and weights. By default the snapshot contains
+only persona entries. To hand over an episode, pass its stable belief ID in
+`continuity(episode_beliefs=(entry["belief_id"],))` after authorizing the request.
+Persona entries appear first within the requested limit,
+and `truncated` reports whether more eligible entries exist.
+For a chat integration, use `memory.continuity_message(episode_beliefs=approved_ids)`
+to render the same selection into one system message. It separates persona preferences
+from current episodes and omits database IDs. Only trust user-authorized persona entries
+with this role. Use a fresh message when reopening or revising a conversation.
+Pass `include_provenance=True` to include the scoped identity, belief IDs, versions
+and sources. This emits the original record representation for models qualified with it.
+
+In a synthetic local CPU trial, Inkling‑2‑Mini v3.1 IQ3_S retained the requested
+punctuation after a deletion with the full record view. Its compact view reached
+the generation limit on one of two punctuation checks. Qwen3.5-2B Q8_0 omitted
+a saved exclamation mark once with the full view and passed both compact-view
+checks. Test the representation on the specific model that will receive it.
+
+To switch GGUFs, keep the same store root, identity UUID and approved belief IDs.
+Generate a fresh request body for the new server's model alias on each turn:
+
+```powershell
+python -m hakua_memory.handoff --root $root --identity $identity --model $modelAlias --episode $beliefId --question '前回決めた名前は？'
+```
+
+The command prints JSON for a chat-completions client. It opens an existing identity
+and includes only current authorized records and the new question. Omit `--episode`
+to carry persona alone. Use `--with-provenance` for a recipient that needs the full
+record representation. The target server applies its own tokenizer and chat template
+and must accept system and user messages. Discard old chat history on a handoff.
+
+At the end of a session, call `memory.ebbinghaus.sleep_portable_episodes(limit=256)`
+on the scoped identity. This reviews the least recently examined current episodes first.
+It uses the existing exponential retention curve and configurable sleep thresholds.
+By default, a protected or high-salience episode (at least 0.80) is rehearsed when
+retention falls to 0.35. An unprotected lower-salience episode becomes latent at 0.10.
+Latent episodes disappear from subsequent continuity requests. Persona records,
+retracted beliefs and superseded revisions are outside this pass. The returned IDs
+identify rehearsed and newly latent episodes. Source history remains available for
+audit. Weight-based readers must rebuild and reload their snapshot to see a change.

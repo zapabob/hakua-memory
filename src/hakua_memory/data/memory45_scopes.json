@@ -1,0 +1,144 @@
+{
+  "observatory": {
+    "en": {
+      "entity": [
+        "observatory",
+        "observing station",
+        "astronomical observatory"
+      ],
+      "attribute": [
+        "call sign",
+        "callsign",
+        "radio call sign",
+        "radio callsign",
+        "radio identifier",
+        "radio designation"
+      ],
+      "same": [
+        "our",
+        "ours",
+        "local",
+        "this",
+        "the same",
+        "we share",
+        "here"
+      ],
+      "other": [
+        "neighbouring",
+        "neighboring",
+        "neighbouring town",
+        "neighboring town",
+        "neighbouring town's",
+        "neighboring town's",
+        "next town",
+        "next town's",
+        "in the next town",
+        "one town over",
+        "another town",
+        "next door"
+      ]
+    },
+    "ja": {
+      "entity": [
+        "観測所",
+        "天文台",
+        "天体観測所"
+      ],
+      "attribute": [
+        "呼出符号",
+        "呼び出し符号",
+        "呼出し符号",
+        "コールサイン",
+        "無線の呼び名",
+        "無線識別符号"
+      ],
+      "same": [
+        "私たち",
+        "わたしたち",
+        "うち",
+        "こちら",
+        "ここの",
+        "この",
+        "同じ",
+        "地元"
+      ],
+      "other": [
+        "隣町",
+        "となり町",
+        "隣の町",
+        "となりの町",
+        "お隣の町",
+        "別の町",
+        "他の町"
+      ]
+    }
+  },
+  "drawer": {
+    "en": {
+      "entity": [
+        "archive drawer",
+        "archives drawer"
+      ],
+      "attribute": [
+        "code",
+        "combination",
+        "passcode",
+        "access code"
+      ],
+      "same": [
+        "our",
+        "ours",
+        "local",
+        "this",
+        "the same",
+        "we share",
+        "here"
+      ],
+      "other": [
+        "neighbouring",
+        "neighboring",
+        "neighbouring town",
+        "neighboring town",
+        "neighbouring town's",
+        "neighboring town's",
+        "next town",
+        "next town's",
+        "in the next town",
+        "one town over",
+        "another town",
+        "next door"
+      ]
+    },
+    "ja": {
+      "entity": [
+        "資料室の引き出し",
+        "資料室の抽斗"
+      ],
+      "attribute": [
+        "暗証",
+        "暗証番号",
+        "コード",
+        "番号"
+      ],
+      "same": [
+        "私たち",
+        "わたしたち",
+        "うち",
+        "こちら",
+        "ここの",
+        "この",
+        "同じ",
+        "地元"
+      ],
+      "other": [
+        "隣町",
+        "となり町",
+        "隣の町",
+        "となりの町",
+        "お隣の町",
+        "別の町",
+        "他の町"
+      ]
+    }
+  }
+}

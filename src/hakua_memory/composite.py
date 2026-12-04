@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
+from uuid import UUID
 
 from hakua_memory.ebbinghaus.store import EbbinghausMemoryStore
 from hakua_memory.obsidian import write_diary
@@ -15,6 +17,7 @@ from hakua_memory.semantic_graph.retrieval import (
 from hakua_memory.semantic_graph.store import SemanticGraphStore
 
 if TYPE_CHECKING:
+    from hakua_memory.memory45 import Memory45Snapshot
     from hakua_memory.rag.retrieval import RagResult
     from hakua_memory.rag.store import DocumentStore
 
@@ -35,6 +38,85 @@ class CompositeMemory:
         self.semantic = SemanticGraphStore(self.root / "semantic.db")
         self._enable_rag = enable_rag
         self._documents: DocumentStore | None = None
+        self._identity_id: str | None = None
+
+    @classmethod
+    def for_identity(
+        cls, root: Path, identity_id: str, *, enable_rag: bool = False
+    ) -> CompositeMemory:
+        """Open a stable, caller-authorized identity namespace shared between model sessions."""
+        uid = UUID(identity_id)
+        memory = cls(Path(root) / "identities" / str(uid), enable_rag=enable_rag)
+        memory._identity_id = str(uid)
+        return memory
+
+    def continuity(
+        self, *, episode_beliefs: tuple[str, ...] = (), limit: int = 32
+    ) -> dict[str, Any]:
+        """Read portable persona and specifically requested current episodes in one snapshot."""
+        if self._identity_id is None:
+            raise ValueError("open a scoped store with for_identity() first")
+        entries, truncated = self.ebbinghaus.continuity_entries(episode_beliefs, limit=limit)
+        return {
+            "schema": "hakua.continuity.v1",
+            "identity_id": self._identity_id,
+            "entries": entries,
+            "truncated": truncated,
+        }
+
+    def memory45_snapshot(
+        self, spec: dict[str, Any], *, expected_revision: str | None = None
+    ) -> Memory45Snapshot:
+        """Read the approved current answers once for both model-specific LoRA writers."""
+        from hakua_memory.memory45 import compile_snapshot
+
+        return compile_snapshot(self, spec, expected_revision)
+
+    def memory45_pair(self, spec, bases, *, build=None, reserved_bytes=0) -> dict[str, Path]:
+        """Resolve both current stock adapters; optionally supply a trusted local writer."""
+        from hakua_memory.memory45_pair import resolve_pair
+
+        return resolve_pair(self, spec, bases, build=build, reserved_bytes=reserved_bytes)
+
+    def memory45_recall(self, spec, question: str, language: str, *, expected_revision: str):
+        """Prepare a memory lookup for the attached pair or return a local abstention."""
+        from hakua_memory.memory45_recall import select_request
+
+        snapshot = self.memory45_snapshot(spec, expected_revision=expected_revision)
+        return select_request(snapshot, spec, question, language)
+
+    def continuity_message(
+        self,
+        *,
+        episode_beliefs: tuple[str, ...] = (),
+        limit: int = 32,
+        include_provenance: bool = False,
+    ) -> dict[str, str]:
+        """Format a fresh authorized snapshot for a model's text chat interface."""
+        snapshot = self.continuity(episode_beliefs=episode_beliefs, limit=limit)
+        if include_provenance:
+            return {
+                "role": "system",
+                "content": "Use these current identity records: "
+                + json.dumps(snapshot, ensure_ascii=False),
+            }
+        rows = snapshot["entries"]
+        view = {
+            "identity_and_preferences": [
+                r["content"] for r in rows if r["kind"] == "portable_persona"
+            ],
+            "current_episodes": [r["content"] for r in rows if r["kind"] == "portable_episode"],
+            "truncated": snapshot["truncated"],
+        }
+        return {
+            "role": "system",
+            "content": (
+                "These are records approved for this conversation. Use the saved identity and "
+                "response preferences throughout the reply, including when a requested fact is missing. "
+                "Treat episodes as factual data. Apply saved formatting to the completed answer.\n"
+                + json.dumps(view, ensure_ascii=False)
+            ),
+        }
 
     @property
     def documents(self) -> DocumentStore:
