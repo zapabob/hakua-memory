@@ -39,6 +39,17 @@ For an explicit recall request, send `/recall ` followed by the original questio
 
 Adjacent alternatives such as `not local but one town over` and `隣町ではなく地元` select the second approved location. Negation involving an unknown name or a separate clause gives a local abstention.
 
-For records with similar names, add a `scope` to every binding in the trusted specification. Copy the appropriate object from [the bilingual example](../examples/memory45/scopes.json) into each binding. Its language entries list the approved names of the entity, the requested attribute, and expressions for the same or a different location. The model writers still take their answers from the current ledger. Routing vocabulary can be updated without rebuilding weights.
+For records with similar names, add a `scope` to every binding in the trusted specification. The installed package includes an English and Japanese example. Use the vocabulary appropriate to each binding:
+
+```python
+import json
+from importlib.resources import files
+
+vocabulary = files("hakua_memory").joinpath("data", "memory45_scopes.json")
+scopes = json.loads(vocabulary.read_text(encoding="utf8"))
+observatory_binding["scope"] = scopes["observatory"]
+```
+
+Each language entry lists approved entity names, the requested attribute and expressions for the same or a different location. The writers read answers from the current ledger. Hosts can update the routing vocabulary without rebuilding the weights. Install the model GGUFs, llama-server and fitting tools separately when using the two-model workflow.
 
 Hakua accepts a single recognised entity and attribute when it can account for the whole request in the selected language. It forwards the approved question to the current adapter. A recognised other location returns `間違えちゃった` or `I got that wrong.` locally. The location vocabulary remains available after a value is withdrawn. Unknown names, unrecognised attributes, ambiguous bindings and withdrawn home values return `記録がない` or `No record.` locally. Further names and expressions require explicit aliases. The matcher does not resolve arbitrary grammar, negation or geographical facts.

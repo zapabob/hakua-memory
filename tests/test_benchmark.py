@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 
@@ -33,8 +34,11 @@ def test_benchmark_emits_reproducible_schema(tmp_path: Path) -> None:
     )
     payload = json.loads(output.read_text(encoding="utf-8"))
     metadata = payload["metadata"]
-    assert metadata["hakua_memory_version"] == "0.3.5"
-    assert len(metadata["git_commit_sha"]) == 40
+    assert metadata["hakua_memory_version"] == version("hakua-memory")
+    if (root / ".git").exists():
+        assert len(metadata["git_commit_sha"]) == 40
+    else:
+        assert metadata["git_commit_sha"] == "not measured"
     assert metadata["seed"] == 42
     assert metadata["number_of_samples"] == 8
     assert metadata["warmup_count"] == 1

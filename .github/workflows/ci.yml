@@ -62,10 +62,18 @@ jobs:
           python-version: '3.12'
 
       - name: Install build tools
-        run: pip install build
+        run: pip install build twine
 
       - name: Build sdist + wheel
         run: python -m build
+
+      - name: Validate distributions and installed wheel
+        run: |
+          python -m twine check --strict dist/*
+          python -m pip install dist/*.whl
+          python -m pip check
+          python -I -m hakua_memory.memory45_refit --help
+          python -I -c "import json; from importlib.resources import files; assert 'observatory' in json.loads(files('hakua_memory').joinpath('data', 'memory45_scopes.json').read_text('utf8'))"
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4

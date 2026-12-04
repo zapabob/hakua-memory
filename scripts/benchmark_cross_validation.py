@@ -79,6 +79,8 @@ def _package_version() -> str:
 
 
 def _git_commit_sha() -> str:
+    if not (REPO_ROOT / ".git").exists():
+        return "not measured"
     try:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],

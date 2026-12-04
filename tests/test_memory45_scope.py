@@ -1,5 +1,5 @@
 import json
-from pathlib import Path
+from importlib.resources import files
 
 import pytest
 
@@ -7,7 +7,7 @@ from hakua_memory.memory45 import ABSENT, Memory45Snapshot
 from hakua_memory.memory45_recall import select_request
 
 VOCAB = json.loads(
-    (Path(__file__).resolve().parents[1] / "examples/memory45/scopes.json").read_text("utf8")
+    files("hakua_memory").joinpath("data", "memory45_scopes.json").read_text("utf8")
 )
 SPEC = {
     "identity": "test",

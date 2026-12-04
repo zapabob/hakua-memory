@@ -1,0 +1,3 @@
+include docs/memory45-pair.md
+include scripts/benchmark_cross_validation.py
+include scripts/synthetic_dataset.py

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tomllib
+from importlib.metadata import version
 from pathlib import Path
 
 from hakua_memory.config import (
@@ -101,7 +102,7 @@ def test_project_metadata() -> None:
         project = tomllib.load(stream)["project"]
 
     assert project["name"] == "hakua-memory"
-    assert project["version"] == "0.3.5"
+    assert project["version"] == version("hakua-memory")
     assert project["requires-python"] == ">=3.11,<3.14"
     assert set(project["optional-dependencies"]["all"]) == {
         "gitpython>=3,<4",

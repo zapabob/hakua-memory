@@ -4,7 +4,7 @@
 
 ## Install
 
-The local Memory45 integration can compile the same approved identity revision for a compact Mini VLT and a Qwen3.5-2B reader. See [using the two stock LoRA writers](docs/memory45-pair.md).
+Version 0.4.0 adds model-independent identity handoff and bilingual Memory45 recall. With compatible external models and writers, both the compact Mini VLT and Qwen3.5-2B can load the same approved revision through model-specific stock LoRA adapters. See [the Memory45 guide](https://github.com/zapabob/hakua-memory/blob/main/docs/memory45-pair.md).
 
 ```bash
 pip install hakua-memory
