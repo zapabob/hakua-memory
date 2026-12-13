@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hakua-memory"
-version = "0.4.0"
+version = "0.5.0"
 description = "Composite memory library: Ebbinghaus + Semantic Graph + RAG + Obsidian Wiki"
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11,<3.15"
 authors = [{name = "Hakua"}]
 dependencies = ["pyyaml>=6"]
 

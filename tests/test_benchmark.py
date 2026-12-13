@@ -27,6 +27,8 @@ def test_benchmark_emits_reproducible_schema(tmp_path: Path) -> None:
             str(output),
         ],
         cwd=root,
+        stdin=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         env=environment,
         check=True,
         capture_output=True,

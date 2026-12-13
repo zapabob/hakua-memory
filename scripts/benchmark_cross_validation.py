@@ -85,6 +85,8 @@ def _git_commit_sha() -> str:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=REPO_ROOT,
+            stdin=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             check=True,
             capture_output=True,
             text=True,
