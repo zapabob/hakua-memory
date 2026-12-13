@@ -16,6 +16,8 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from hakua_memory._runtime import local_process_env
+
 try:
     from synthetic_dataset import generate_business_dataset
 except ModuleNotFoundError:
@@ -96,6 +98,7 @@ def _git_commit_sha() -> str:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=REPO_ROOT,
+            env=local_process_env(),
             stdin=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             check=True,
@@ -112,6 +115,7 @@ def _git_worktree_clean() -> bool | str:
         result = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=REPO_ROOT,
+            env=local_process_env(),
             stdin=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             check=True,

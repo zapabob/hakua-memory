@@ -4,7 +4,7 @@
 
 ## Install
 
-Version 0.5.0 adds Python 3.14 support. Version 0.4.0 introduced model-independent identity handoff and bilingual Memory45 recall. With compatible external models and writers, both the compact Mini VLT and Qwen3.5-2B can load the same approved revision through model-specific stock LoRA adapters. See [the Memory45 guide](https://github.com/zapabob/hakua-memory/blob/main/docs/memory45-pair.md).
+Version 0.5.1 limits local writer and benchmark subprocesses to the runtime settings they need. Version 0.5.0 added Python 3.14 support. Version 0.4.0 introduced model-independent identity handoff and bilingual Memory45 recall. With compatible external models and writers, both the compact Mini VLT and Qwen3.5-2B can load the same approved revision through model-specific stock LoRA adapters. See [the Memory45 guide](https://github.com/zapabob/hakua-memory/blob/main/docs/memory45-pair.md).
 
 ```bash
 pip install hakua-memory

@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
+from ._runtime import local_process_env
 from .composite import CompositeMemory
 from .memory45_pair import _digest
 
@@ -67,7 +68,12 @@ def main():
                     output,
                 ]
             subprocess.run(
-                [sys.executable, "-B", *map(str, command)], check=True, stdout=sys.stderr
+                [sys.executable, "-B", *map(str, command)],
+                check=True,
+                env=local_process_env(writer=True),
+                stdin=subprocess.DEVNULL,
+                stdout=sys.stderr,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
 
     memory = CompositeMemory.for_identity(args.root, uid)
